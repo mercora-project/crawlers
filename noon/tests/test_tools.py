@@ -1,14 +1,19 @@
 import pytest
-from common.contracts import ProductDetail, ScrapedListingRecord
-from common.tools import (
+from noon.services.contracts import ProductDetail, ScrapedListingRecord
+from noon.services.tools import (
+    build_price_update_payload,
+    calculate_discount_percent,
+    calculate_price_change_percent,
     canonicalize_url,
     clean_title,
+    detect_price_change,
     extract_model_and_mpn,
     extract_storage_and_ram,
     normalize_brand,
     normalize_specs,
     parse_price,
     validate_gtin,
+    validate_price_sanity,
 )
 
 
@@ -154,8 +159,6 @@ def test_contracts_scraped_listing_record_serialization():
 
 
 def test_calculate_discount_and_price_change():
-    from common.tools import calculate_discount_percent, calculate_price_change_percent
-
     # 5099 original, 3999 current -> (1100 / 5099) * 100 = 21.57%
     assert calculate_discount_percent(3999.0, 5099.0) == 21.57
     assert calculate_discount_percent(5000.0, 5000.0) is None
@@ -168,8 +171,6 @@ def test_calculate_discount_and_price_change():
 
 
 def test_detect_price_change():
-    from common.tools import detect_price_change
-
     # No change
     changed, diff, pct = detect_price_change(3999.0, 3999.0, "AED", "AED")
     assert changed is False
@@ -187,8 +188,6 @@ def test_detect_price_change():
 
 
 def test_validate_price_sanity():
-    from common.tools import validate_price_sanity
-
     # Normal price moves are valid
     valid, _ = validate_price_sanity(3800.0, 4000.0)
     assert valid is True
@@ -205,8 +204,6 @@ def test_validate_price_sanity():
 
 
 def test_build_price_update_payload():
-    from common.tools import build_price_update_payload
-
     payload = build_price_update_payload(
         store_id="22222222-2222-2222-2222-222222222222",
         store_sku="N70105592V",
@@ -229,4 +226,14 @@ def test_build_price_update_payload():
     assert payload["IsPrimeOrExpress"] is True
     assert payload["Currency"] == "AED"
     assert "utm_source" not in payload["Url"]
+
+
+def test_build_price_update_payload_raises_on_anomaly():
+    with pytest.raises(ValueError, match="Extreme price drop"):
+        build_price_update_payload(
+            store_id="22222222-2222-2222-2222-222222222222",
+            store_sku="N70105592V",
+            raw_current_price="100.00",
+            previous_price=4000.0,
+        )
 

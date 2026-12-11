@@ -374,13 +374,14 @@ def build_price_update_payload(
     raw_attributes: Optional[Dict[str, Any]] = None,
     previous_price: Optional[float] = None,
     crawled_at: Optional[str] = None,
+    raise_on_anomaly: bool = True,
 ) -> Dict[str, Any]:
     curr_price = parse_price(raw_current_price)
     orig_price = parse_price(raw_original_price)
 
-    is_sane, _ = validate_price_sanity(curr_price, previous_price)
-    if not is_sane:
-        curr_price = previous_price
+    is_sane, err_msg = validate_price_sanity(curr_price, previous_price)
+    if not is_sane and raise_on_anomaly:
+        raise ValueError(err_msg)
 
     if orig_price is not None and curr_price is not None and orig_price < curr_price:
         orig_price = curr_price

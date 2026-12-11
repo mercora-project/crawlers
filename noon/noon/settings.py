@@ -1,0 +1,39 @@
+BOT_NAME = "noon"
+
+SPIDER_MODULES = ["noon.spiders"]
+NEWSPIDER_MODULE = "noon.spiders"
+
+ROBOTSTXT_OBEY = False
+
+TWISTED_REACTOR = "twisted.internet.asyncioreactor.AsyncioSelectorReactor"
+
+CURL_CFFI_IMPERSONATE = "chrome"
+PROXY_ENV_VAR = "MERCORA_PROXY_AE"
+PROXY_ROTATE_EVERY = 50
+DOWNLOAD_TIMEOUT = 15
+
+CONCURRENT_REQUESTS = 4
+CONCURRENT_REQUESTS_PER_DOMAIN = 4
+DOWNLOAD_DELAY = 0.5
+RANDOMIZE_DOWNLOAD_DELAY = True
+
+AUTOTHROTTLE_ENABLED = True
+AUTOTHROTTLE_START_DELAY = 0.5
+AUTOTHROTTLE_MAX_DELAY = 15.0
+AUTOTHROTTLE_TARGET_CONCURRENCY = 2.0
+
+RETRY_ENABLED = True
+RETRY_TIMES = 3
+RETRY_HTTP_CODES = [403, 429, 500, 502, 503, 504]
+
+DOWNLOADER_MIDDLEWARES = {
+    "scrapy.downloadermiddlewares.httpcompression.HttpCompressionMiddleware": None,
+    "noon.middlewares.CurlCffiDownloaderMiddleware": 543,
+}
+
+ITEM_PIPELINES = {
+    "noon.pipelines.RedisIngestionPipeline": 400,
+}
+
+LOG_LEVEL = "INFO"
+FEED_EXPORT_ENCODING = "utf-8"
