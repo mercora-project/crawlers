@@ -1,0 +1,44 @@
+# Python bytecode & caches
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Packaging & build artifacts
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Testing, coverage & linters
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Scrapy runtime & HTTP cache
+.scrapy/
+httpcache/
+
+# Crawled output data & logs
+**/data/
+*.jsonl
+*.csv
+*.log
+logs/
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Editor & OS files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

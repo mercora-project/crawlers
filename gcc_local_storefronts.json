@@ -1,0 +1,226 @@
+{
+  "schema_version": "1.0",
+  "dataset": "gcc_ecommerce_local_storefronts",
+  "purpose": "Machine-readable registry of top GCC e-commerce platforms and the exact GCC countries where they operate dedicated local storefronts (local inventory, local fulfillment/stores, independent domestic pricing), excluding cross-border-only coverage.",
+  "gcc_country_codes": {
+    "AE": "United Arab Emirates",
+    "SA": "Saudi Arabia",
+    "KW": "Kuwait",
+    "QA": "Qatar",
+    "BH": "Bahrain",
+    "OM": "Oman"
+  },
+  "platforms": [
+    {
+      "rank": 1,
+      "site": "Amazon",
+      "storefront_model": "local_domestic",
+      "local_gcc_countries": [
+        {
+          "code": "AE",
+          "name": "United Arab Emirates",
+          "domain": "amazon.ae"
+        },
+        {
+          "code": "SA",
+          "name": "Saudi Arabia",
+          "domain": "amazon.sa"
+        }
+      ],
+      "non_local_gcc_notes": "Other GCC countries are cross-border only.",
+      "non_gcc_local_markets": [],
+      "crawling_notes": "Separate domestic marketplaces (amazon.ae, amazon.sa) with independent 3P sellers and Buy Boxes."
+    },
+    {
+      "rank": 2,
+      "site": "Noon",
+      "storefront_model": "local_domestic",
+      "local_gcc_countries": [
+        {
+          "code": "AE",
+          "name": "United Arab Emirates",
+          "domain": "noon.com"
+        },
+        {
+          "code": "SA",
+          "name": "Saudi Arabia",
+          "domain": "noon.com"
+        }
+      ],
+      "non_local_gcc_notes": "Other GCC countries are cross-border only.",
+      "non_gcc_local_markets": [
+        "Egypt"
+      ],
+      "crawling_notes": "Independent domestic catalogs and FBN warehouses in UAE and KSA (also operates locally in Egypt, outside the GCC)."
+    },
+    {
+      "rank": 3,
+      "site": "Jarir Bookstore",
+      "storefront_model": "local_domestic",
+      "local_gcc_countries": [
+        {
+          "code": "SA",
+          "name": "Saudi Arabia"
+        },
+        {
+          "code": "AE",
+          "name": "United Arab Emirates"
+        },
+        {
+          "code": "KW",
+          "name": "Kuwait"
+        },
+        {
+          "code": "QA",
+          "name": "Qatar"
+        },
+        {
+          "code": "BH",
+          "name": "Bahrain"
+        }
+      ],
+      "non_local_gcc_notes": "Oman is cross-border only.",
+      "non_gcc_local_markets": [],
+      "crawling_notes": "Physical showrooms and dedicated country storefronts in all five; Oman is cross-border only."
+    },
+    {
+      "rank": 4,
+      "site": "Sharaf DG",
+      "storefront_model": "local_domestic",
+      "local_gcc_countries": [
+        {
+          "code": "AE",
+          "name": "United Arab Emirates",
+          "domain": "uae.sharafdg.com"
+        },
+        {
+          "code": "SA",
+          "name": "Saudi Arabia",
+          "domain": "saudi.sharafdg.com"
+        },
+        {
+          "code": "BH",
+          "name": "Bahrain"
+        },
+        {
+          "code": "OM",
+          "name": "Oman"
+        }
+      ],
+      "non_local_gcc_notes": "No local storefront in Kuwait or Qatar.",
+      "non_gcc_local_markets": [
+        "Egypt"
+      ],
+      "crawling_notes": "Dedicated local storefronts (uae.sharafdg.com, saudi.sharafdg.com, etc.) and physical retail in all four (plus Egypt); not in Kuwait or Qatar."
+    },
+    {
+      "rank": 5,
+      "site": "Carrefour",
+      "storefront_model": "local_domestic",
+      "local_gcc_countries": [
+        {
+          "code": "AE",
+          "name": "United Arab Emirates"
+        },
+        {
+          "code": "SA",
+          "name": "Saudi Arabia"
+        },
+        {
+          "code": "QA",
+          "name": "Qatar"
+        }
+      ],
+      "non_local_gcc_notes": "Exited Oman, Bahrain, and Kuwait in 2025 (replaced by Majid Al Futtaim's HyperMax).",
+      "non_gcc_local_markets": [],
+      "crawling_notes": "Operates locally only in these three; exited Oman, Bahrain, and Kuwait in 2025, where Majid Al Futtaim replaced it with HyperMax."
+    },
+    {
+      "rank": 6,
+      "site": "eXtra",
+      "storefront_model": "local_domestic",
+      "local_gcc_countries": [
+        {
+          "code": "SA",
+          "name": "Saudi Arabia"
+        },
+        {
+          "code": "BH",
+          "name": "Bahrain"
+        },
+        {
+          "code": "OM",
+          "name": "Oman"
+        }
+      ],
+      "non_local_gcc_notes": "No domestic presence in UAE, Kuwait, or Qatar.",
+      "non_gcc_local_markets": [],
+      "crawling_notes": "Physical stores and local e-commerce across these three; no domestic presence in UAE, Kuwait, or Qatar."
+    },
+    {
+      "rank": 7,
+      "site": "Namshi",
+      "storefront_model": "local_domestic",
+      "local_gcc_countries": [
+        {
+          "code": "AE",
+          "name": "United Arab Emirates"
+        },
+        {
+          "code": "SA",
+          "name": "Saudi Arabia"
+        }
+      ],
+      "non_local_gcc_notes": "Kuwait, Qatar, Bahrain, and Oman have localized country pages/pricing but are fulfilled out of UAE hubs.",
+      "non_gcc_local_markets": [],
+      "crawling_notes": "Local fulfillment hubs in Dubai and Riyadh; Kuwait, Qatar, Bahrain, and Oman have localized country pages/pricing but are fulfilled out of UAE hubs."
+    },
+    {
+      "rank": 8,
+      "site": "Trendyol",
+      "storefront_model": "hybrid_local_and_cross_border",
+      "local_gcc_countries": [
+        {
+          "code": "AE",
+          "name": "United Arab Emirates",
+          "domain": "trendyol.ae"
+        },
+        {
+          "code": "SA",
+          "name": "Saudi Arabia",
+          "domain": "trendyol.sa"
+        }
+      ],
+      "non_local_gcc_notes": "Local 3PL fulfillment and local seller onboarding focused on UAE and KSA.",
+      "non_gcc_local_markets": [],
+      "crawling_notes": "Local 3PL fulfillment and local seller onboarding focused on UAE and KSA (trendyol.ae, trendyol.sa), alongside cross-border Turkish inventory."
+    },
+    {
+      "rank": 9,
+      "site": "Temu",
+      "storefront_model": "hybrid_local_and_cross_border",
+      "local_gcc_countries": [
+        {
+          "code": "AE",
+          "name": "United Arab Emirates"
+        },
+        {
+          "code": "SA",
+          "name": "Saudi Arabia"
+        }
+      ],
+      "non_local_gcc_notes": "Majority of catalog remains cross-border from China.",
+      "non_gcc_local_markets": [],
+      "crawling_notes": "Has 3PL 'Local Warehouse' stock in Dubai, Riyadh, and Jeddah, though most of its catalog remains cross-border from China."
+    },
+    {
+      "rank": 10,
+      "site": "SHEIN",
+      "storefront_model": "cross_border_only",
+      "local_gcc_countries": [],
+      "non_local_gcc_notes": "Cross-border only across all GCC countries.",
+      "non_gcc_local_markets": [],
+      "crawling_notes": "Runs a single regional Middle East storefront (ar.shein.com) operated out of Singapore rather than independent domestic seller marketplaces."
+    }
+  ]
+}

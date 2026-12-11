@@ -1,0 +1,81 @@
+{
+  "crawler": {
+    "user_agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36",
+    "impersonate": "chrome120",
+    "max_pages_per_category": 1000,
+    "items_per_page": 55,
+    "request_delay_seconds": 1.0,
+    "max_consecutive_empty_pages": 2,
+    "crawl_subcategories": true,
+    "timeout_seconds": 15,
+    "proxy": null
+  },
+  "storage": {
+    "output_file": null,
+    "products_output_file": null,
+    "save_to_redis": true,
+    "push_to_backend_queue": true,
+    "backend_queue_key": "mercora:scraped_listings_queue",
+    "redis_host": "localhost",
+    "redis_port": 6379,
+    "redis_db": 0,
+    "redis_key_prefix": "mercora:noon"
+  },
+  "countries": [
+    {
+      "code": "ae",
+      "name": "United Arab Emirates",
+      "prefix": "uae-en",
+      "locale": "en-ae",
+      "currency": "AED",
+      "store_id": "22222222-2222-2222-2222-222222222222",
+      "enabled": true
+    },
+    {
+      "code": "sa",
+      "name": "Saudi Arabia",
+      "prefix": "saudi-en",
+      "locale": "en-sa",
+      "currency": "SAR",
+      "store_id": "22222222-2222-2222-2222-222222222222",
+      "enabled": true
+    },
+    {
+      "code": "eg",
+      "name": "Egypt",
+      "prefix": "egypt-en",
+      "locale": "en-eg",
+      "currency": "EGP",
+      "store_id": "22222222-2222-2222-2222-222222222222",
+      "enabled": true
+    }
+  ],
+  "categories": [
+    {
+      "id": "electronics",
+      "name": "Electronics & Mobiles",
+      "category_path": "electronics-and-mobiles",
+      "search_query": "electronics",
+      "landing_url": "https://www.noon.com/uae-en/electronics-and-mobiles/",
+      "country_overrides": {
+        "eg": {
+          "category_path": "electronics-and-mobiles"
+        }
+      },
+      "enabled": true
+    },
+    {
+      "id": "mda_clp",
+      "name": "Major Domestic Appliances (MDA)",
+      "category_path": "home-and-kitchen/home-appliances-31235/large-appliances",
+      "search_query": "large appliances",
+      "landing_url": "https://www.noon.com/uae-en/mda-clp/",
+      "country_overrides": {
+        "eg": {
+          "category_path": "home-kitchen"
+        }
+      },
+      "enabled": true
+    }
+  ]
+}
