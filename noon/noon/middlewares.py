@@ -51,12 +51,13 @@ class CurlCffiDownloaderMiddleware:
     def _new_session_id() -> str:
         return uuid.uuid4().hex[:12]
 
-    def _resolve_proxy(self) -> Optional[str]:
-        if not self.proxy_template:
+    def _resolve_proxy(self, override_template: Optional[str] = None) -> Optional[str]:
+        template = override_template or self.proxy_template
+        if not template:
             return None
-        if "{session_id}" in self.proxy_template:
-            return self.proxy_template.replace("{session_id}", self.session_id)
-        return self.proxy_template
+        if "{session_id}" in template:
+            return template.replace("{session_id}", self.session_id)
+        return template
 
     def _ensure_session(self) -> AsyncSession:
         if self.session is None:
@@ -102,16 +103,20 @@ class CurlCffiDownloaderMiddleware:
         if not any(k.lower() == "accept-encoding" for k in headers):
             headers["Accept-Encoding"] = "gzip, deflate, br"
 
-        proxy = self._resolve_proxy()
+        proxy = self._resolve_proxy(request.meta.get("proxy"))
         proxies = {"http": proxy, "https": proxy} if proxy else None
+        timeout = request.meta.get("download_timeout", self.timeout)
 
         try:
-            res = await session.get(
-                request.url,
+            res = await session.request(
+                method=request.method,
+                url=request.url,
                 headers=headers,
+                data=request.body or None,
                 impersonate=self.impersonate,
                 proxies=proxies,
-                timeout=self.timeout,
+                timeout=timeout,
+                allow_redirects=not request.meta.get("dont_redirect", False),
             )
         except Exception as exc:
             logger.warning("CurlCffi request failed for %s: %s", request.url, exc)

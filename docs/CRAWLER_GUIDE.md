@@ -4,9 +4,11 @@
 
 Every store crawler under `crawlers/` is a **100% standalone Scrapy project** with its own `pyproject.toml`, `uv.lock`, and isolated `.venv`. There are no shared packages or cross-project imports.
 
+All configuration lives in each project's `settings.py` (using native Python dicts and `os.getenv()`).
+
 All HTTP traffic flows through real `scrapy.Request`s handled by:
 - `AsyncioSelectorReactor` (`twisted.internet.asyncioreactor.AsyncioSelectorReactor`)
-- Async `CurlCffiDownloaderMiddleware` (`curl_cffi.requests.AsyncSession`, default `impersonate="chrome"`)
+- Async `CurlCffiDownloaderMiddleware` (`curl_cffi.requests.AsyncSession`, default `impersonate="chrome"`, supporting all HTTP methods via `session.request(...)`)
 - Scrapy native `RetryMiddleware`, `AutoThrottle`, and `DOWNLOAD_DELAY`
 
 ---
@@ -32,7 +34,6 @@ crawlers/
     └── noon/
         ├── __init__.py
         ├── settings.py
-        ├── settings.json
         ├── items.py
         ├── middlewares.py
         ├── pipelines.py
@@ -79,7 +80,7 @@ crawlers/
 
 ## 5. Proxy & Session Rotation (`CurlCffiDownloaderMiddleware`)
 
-- Reads proxy template from the `MERCORA_PROXY_AE` environment variable (configurable via `PROXY_ENV_VAR` in `settings.py`, with fallback to `CURL_CFFI_PROXY`). Never hardcode credentials in `settings.json` or source files.
+- Reads proxy template from the `MERCORA_PROXY_AE` environment variable (configurable via `PROXY_ENV_VAR` in `settings.py`, with fallback to `request.meta["proxy"]` or `CURL_CFFI_PROXY`). Never hardcode credentials in source files.
 - Supports `{session_id}` placeholder substitution (e.g., `http://user-session-{session_id}:pass@host:port`).
 - Rotates `AsyncSession` and regenerates `session_id` on `request.meta["rotate_session"]`, every `PROXY_ROTATE_EVERY` requests (default `50`), on `{403, 429, 503}`, or on network/TLS exceptions.
 - Strips `content-encoding`, `content-length`, and `transfer-encoding` headers since `curl_cffi` decompresses bodies automatically.
@@ -92,7 +93,7 @@ Run from inside `crawlers/noon/`:
 
 ```bash
 # Phase 1: Discover category URLs
-uv run scrapy crawl category_urls -a countries=ae -a categories=electronics -a max_pages=15 -a subcategories=false
+uv run scrapy crawl category_urls -a countries=ae -a categories=small_appliances -a max_pages=15 -a subcategories=false
 
 # Phase 2: Consume Redis queue
 uv run scrapy crawl products -a countries=ae -a from_redis=true -a limit=100 -a idle_timeout=30
@@ -101,7 +102,7 @@ uv run scrapy crawl products -a countries=ae -a from_redis=true -a limit=100 -a 
 uv run scrapy crawl products -a countries=ae -a from_redis=true -a recover=true
 
 # Phase 2: Local dry run (skip Redis, export to JSONL via Scrapy feed export)
-uv run scrapy crawl products -a sku=N70105592V -a save_to_redis=false -a push_to_backend_queue=false -O data/products.jsonl
+uv run scrapy crawl products -a sku=N70105592V -s SAVE_TO_REDIS=False -O data/products.jsonl
 
 # Override download delay via Scrapy setting
 uv run scrapy crawl products -a from_redis=true -s DOWNLOAD_DELAY=1.5

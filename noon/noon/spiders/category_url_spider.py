@@ -1,7 +1,5 @@
-import json
 import logging
-from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, List, Optional
 from urllib.parse import urlencode
 import scrapy
 
@@ -11,13 +9,18 @@ from noon.parsers import parse_catalog_api_response, parse_subcategory_links
 logger = logging.getLogger("CategoryUrlSpider")
 
 
+def _parse_bool(val: Optional[str]) -> Optional[bool]:
+    if val is None:
+        return None
+    return str(val).lower() in ("true", "1", "yes")
+
+
 class CategoryUrlSpider(scrapy.Spider):
     name = "category_urls"
     allowed_domains = ["noon.com"]
 
     def __init__(
         self,
-        config: Optional[str] = None,
         countries: Optional[str] = None,
         categories: Optional[str] = None,
         max_pages: Optional[str] = None,
@@ -27,56 +30,60 @@ class CategoryUrlSpider(scrapy.Spider):
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
-        self.config_data = self._load_config(config)
+        self._countries_arg = countries
+        self._categories_arg = categories
+        self._max_pages_arg = int(max_pages) if max_pages is not None else None
+        self._subcategories_arg = _parse_bool(subcategories)
+        self.save_to_redis = _parse_bool(save_to_redis)
 
-        if max_pages:
-            self.config_data.setdefault("crawler", {})["max_pages_per_category"] = int(max_pages)
-        if subcategories is not None:
-            self.config_data.setdefault("crawler", {})["crawl_subcategories"] = str(subcategories).lower() in ("true", "1", "yes")
-        if countries:
-            target_codes = set(countries.split(","))
-            for c in self.config_data.get("countries", []):
-                c["enabled"] = c.get("code") in target_codes or c.get("prefix") in target_codes
-        if categories:
-            target_cats = set(categories.split(","))
-            for c in self.config_data.get("categories", []):
-                c["enabled"] = c.get("id") in target_cats or c.get("slug") in target_cats
-
-        self.crawler_cfg = self.config_data.get("crawler", {})
-        self.storage_cfg = self.config_data.get("storage", {})
-
-        self.max_pages = int(self.crawler_cfg.get("max_pages_per_category", 5))
-        self.items_per_page = int(self.crawler_cfg.get("items_per_page", 50))
-        self.max_consecutive_empty_pages = int(self.crawler_cfg.get("max_consecutive_empty_pages", 2))
-        self.crawl_subcategories = bool(self.crawler_cfg.get("crawl_subcategories", True))
-        self.user_agent = self.crawler_cfg.get("user_agent")
-
-        self.save_to_redis = (
-            str(save_to_redis).lower() in ("true", "1", "yes")
-            if save_to_redis is not None
-            else bool(self.storage_cfg.get("save_to_redis", False))
-        )
-        self.redis_host = self.storage_cfg.get("redis_host", "localhost")
-        self.redis_port = self.storage_cfg.get("redis_port", 6379)
-        self.redis_db = self.storage_cfg.get("redis_db", 0)
-        self.redis_key_prefix = self.storage_cfg.get("redis_key_prefix", "mercora:noon")
-
-        self.target_countries = [c for c in self.config_data.get("countries", []) if c.get("enabled", True)]
-        self.target_categories = [c for c in self.config_data.get("categories", []) if c.get("enabled", True)]
-
+        self.max_pages = 100
+        self.items_per_page = 50
+        self.max_consecutive_empty_pages = 2
+        self.crawl_subcategories = True
+        self.target_countries: List[Dict[str, Any]] = []
+        self.target_categories: List[Dict[str, Any]] = []
         self.discovered_keys = set()
         self.total_discovered = 0
 
-    def _load_config(self, config_arg: Optional[str]) -> Dict[str, Any]:
-        default_path = Path(__file__).resolve().parents[1] / "settings.json"
-        config_path = Path(config_arg) if config_arg else default_path
-        if not config_path.exists():
-            config_path = Path("settings.json")
-        if not config_path.exists():
-            raise FileNotFoundError(f"Configuration file not found: {config_path}")
+    @classmethod
+    def from_crawler(cls, crawler, *args, **kwargs):
+        spider = super().from_crawler(crawler, *args, **kwargs)
+        spider._init_from_settings(crawler.settings)
+        return spider
 
-        with open(config_path, "r", encoding="utf-8") as f:
-            return json.load(f)
+    def _init_from_settings(self, settings) -> None:
+        self.max_pages = (
+            self._max_pages_arg
+            if self._max_pages_arg is not None
+            else settings.getint("MAX_PAGES_PER_CATEGORY", 100)
+        )
+        self.items_per_page = settings.getint("ITEMS_PER_PAGE", 50)
+        self.max_consecutive_empty_pages = settings.getint("MAX_CONSECUTIVE_EMPTY_PAGES", 2)
+        self.crawl_subcategories = (
+            self._subcategories_arg
+            if self._subcategories_arg is not None
+            else settings.getbool("CRAWL_SUBCATEGORIES", True)
+        )
+
+        countries_map = settings.getdict("COUNTRIES")
+        default_codes = settings.getlist("DEFAULT_COUNTRIES") or list(countries_map.keys())
+        selected_codes = (
+            [c.strip() for c in self._countries_arg.split(",") if c.strip()]
+            if self._countries_arg
+            else default_codes
+        )
+        self.target_countries = [
+            countries_map[code] for code in selected_codes if code in countries_map
+        ]
+
+        categories_map = settings.getdict("CATEGORIES")
+        if self._categories_arg:
+            selected_cats = [c.strip() for c in self._categories_arg.split(",") if c.strip()]
+            self.target_categories = [
+                categories_map[cid] for cid in selected_cats if cid in categories_map
+            ]
+        else:
+            self.target_categories = list(categories_map.values())
 
     def _make_search_request(
         self,
@@ -93,8 +100,6 @@ class CategoryUrlSpider(scrapy.Spider):
             "X-Locale": country["locale"],
             "Accept": "application/json",
         }
-        if self.user_agent:
-            headers["User-Agent"] = self.user_agent
 
         return scrapy.Request(
             url=api_url,
@@ -111,33 +116,26 @@ class CategoryUrlSpider(scrapy.Spider):
         )
 
     async def start(self):
-        self.logger.info("CategoryUrlSpider started | Countries: %s | Categories: %s | MaxPages: %d",
-                         [c["code"] for c in self.target_countries],
-                         [c["id"] for c in self.target_categories],
-                         self.max_pages)
+        self.logger.info(
+            "CategoryUrlSpider started | Countries: %s | Categories: %s | MaxPages: %d",
+            [c["code"] for c in self.target_countries],
+            [c["id"] for c in self.target_categories],
+            self.max_pages,
+        )
 
         for country in self.target_countries:
-            c_code = country["code"]
             c_prefix = country["prefix"]
 
             for cat in self.target_categories:
-                cat_path = cat.get("category_path")
-                search_query = cat.get("search_query", cat["id"])
-
-                overrides = cat.get("country_overrides", {}).get(c_code, {})
-                if "category_path" in overrides:
-                    cat_path = overrides["category_path"]
+                cat_path = cat.get("path")
+                search_query = cat.get("query", cat["id"])
 
                 if self.crawl_subcategories and cat_path:
                     clean_root = cat_path.strip("/")
                     subcat_url = f"https://www.noon.com/{c_prefix}/{clean_root}/"
-                    headers = {"Accept": "text/html,application/xhtml+xml"}
-                    if self.user_agent:
-                        headers["User-Agent"] = self.user_agent
-
                     yield scrapy.Request(
                         url=subcat_url,
-                        headers=headers,
+                        headers={"Accept": "text/html,application/xhtml+xml"},
                         callback=self.parse_subcategories,
                         dont_filter=True,
                         meta={

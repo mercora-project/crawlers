@@ -1,6 +1,6 @@
 # Mercora Noon Crawler
 
-Standalone Scrapy crawler for **Noon.com** (`ae` enabled by default).
+Standalone Scrapy crawler for **Noon.com** (`ae` configured in `noon/settings.py`).
 
 ## Setup
 
@@ -23,7 +23,7 @@ export MERCORA_PROXY_AE="http://user-session-{session_id}:pass@proxy-host:port"
 uv run scrapy list
 
 # Phase 1: Discover product URLs/SKUs
-uv run scrapy crawl category_urls -a countries=ae -a categories=electronics -a max_pages=15 -a subcategories=false
+uv run scrapy crawl category_urls -a countries=ae -a categories=small_appliances -a max_pages=15 -a subcategories=false
 
 # Phase 2: Scrape product details from Redis queue
 uv run scrapy crawl products -a countries=ae -a from_redis=true -a limit=100 -a idle_timeout=30
@@ -32,7 +32,7 @@ uv run scrapy crawl products -a countries=ae -a from_redis=true -a limit=100 -a 
 uv run scrapy crawl products -a countries=ae -a from_redis=true -a recover=true
 
 # Phase 2: Local dry run (skip Redis) exporting JSONL via Scrapy feed export
-uv run scrapy crawl products -a sku=N70105592V -a save_to_redis=false -a push_to_backend_queue=false -O data/products.jsonl
+uv run scrapy crawl products -a sku=N70105592V -s SAVE_TO_REDIS=False -O data/products.jsonl
 
 # Concurrent Phase 1 + Phase 2 (run in two terminals/processes)
 # Terminal 1:

@@ -11,17 +11,56 @@ logger = logging.getLogger("NoonPipelines")
 
 
 class RedisIngestionPipeline:
-    def open_spider(self, spider):
+    def __init__(
+        self,
+        save_to_redis: bool = True,
+        push_to_backend_queue: bool = True,
+        redis_host: str = "localhost",
+        redis_port: int = 6379,
+        redis_db: int = 0,
+        redis_key_prefix: str = "mercora",
+        backend_queue_key: str = "mercora:scraped_listings_queue",
+    ):
+        self.save_to_redis = save_to_redis
+        self.push_to_backend_queue = push_to_backend_queue
+        self.redis_host = redis_host
+        self.redis_port = redis_port
+        self.redis_db = redis_db
+        self.redis_key_prefix = redis_key_prefix
+        self.backend_queue_key = backend_queue_key
         self.redis_service: Optional[RedisService] = None
-        if not getattr(spider, "save_to_redis", False):
+
+    @classmethod
+    def from_crawler(cls, crawler):
+        s = crawler.settings
+        return cls(
+            save_to_redis=s.getbool("SAVE_TO_REDIS", True),
+            push_to_backend_queue=s.getbool("PUSH_TO_BACKEND_QUEUE", True),
+            redis_host=s.get("REDIS_HOST", "localhost"),
+            redis_port=s.getint("REDIS_PORT", 6379),
+            redis_db=s.getint("REDIS_DB", 0),
+            redis_key_prefix=s.get("REDIS_KEY_PREFIX", "mercora"),
+            backend_queue_key=s.get("BACKEND_QUEUE_KEY", "mercora:scraped_listings_queue"),
+        )
+
+    def open_spider(self, spider):
+        save_override = getattr(spider, "save_to_redis", None)
+        if save_override is not None:
+            self.save_to_redis = bool(save_override)
+
+        push_override = getattr(spider, "push_to_backend_queue", None)
+        if push_override is not None:
+            self.push_to_backend_queue = bool(push_override)
+
+        self.redis_service = None
+        if not self.save_to_redis:
             return
 
-        key_prefix = getattr(spider, "redis_key_prefix", "mercora:noon")
-        key_root = key_prefix.split(":")[0] if ":" in key_prefix else "mercora"
+        key_root = self.redis_key_prefix.split(":")[0] if ":" in self.redis_key_prefix else self.redis_key_prefix
         svc = RedisService(
-            host=getattr(spider, "redis_host", "localhost"),
-            port=int(getattr(spider, "redis_port", 6379)),
-            db=int(getattr(spider, "redis_db", 0)),
+            host=self.redis_host,
+            port=self.redis_port,
+            db=self.redis_db,
             key_prefix=key_root,
         )
         if svc.is_connected():
@@ -44,7 +83,7 @@ class RedisIngestionPipeline:
 
         self.redis_service.mark_crawled("noon", c_code, sku)
 
-        if getattr(spider, "push_to_backend_queue", True):
+        if self.push_to_backend_queue:
             store_id = data.get("store_id")
             if not store_id:
                 logger.warning("Skipping backend queue push for %s (%s): missing StoreId", sku, c_code)
@@ -69,7 +108,6 @@ class RedisIngestionPipeline:
                 CrawledAt=data.get("scraped_at_utc") or iso_utc_now(),
                 Currency=data.get("currency") or "AED",
             )
-            backend_queue_key = getattr(spider, "backend_queue_key", "mercora:scraped_listings_queue")
-            self.redis_service.push_to_ingestion_queue(record.to_json(), queue_key=backend_queue_key)
+            self.redis_service.push_to_ingestion_queue(record.to_json(), queue_key=self.backend_queue_key)
 
         return item

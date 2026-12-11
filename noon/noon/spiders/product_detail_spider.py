@@ -17,13 +17,18 @@ logger = logging.getLogger("ProductDetailSpider")
 REDIS_BATCH_SIZE = 16
 
 
+def _parse_bool(val: Optional[str]) -> Optional[bool]:
+    if val is None:
+        return None
+    return str(val).lower() in ("true", "1", "yes")
+
+
 class ProductDetailSpider(scrapy.Spider):
     name = "products"
     allowed_domains = ["noon.com"]
 
     def __init__(
         self,
-        config: Optional[str] = None,
         sku: Optional[str] = None,
         skus: Optional[str] = None,
         url: Optional[str] = None,
@@ -39,11 +44,6 @@ class ProductDetailSpider(scrapy.Spider):
         **kwargs,
     ):
         super().__init__(*args, **kwargs)
-        self.config_data = self._load_config(config)
-
-        self.crawler_cfg = self.config_data.get("crawler", {})
-        self.storage_cfg = self.config_data.get("storage", {})
-
         self.single_sku = sku
         self.sku_list = [s.strip() for s in skus.split(",") if s.strip()] if skus else []
         if self.single_sku and self.single_sku not in self.sku_list:
@@ -51,43 +51,21 @@ class ProductDetailSpider(scrapy.Spider):
 
         self.single_url = url
         self.input_file = input_file
-        self.from_redis = str(from_redis).lower() in ("true", "1", "yes") if from_redis is not None else None
-        self.recover = str(recover).lower() in ("true", "1", "yes") if recover is not None else False
-        self.limit = int(limit) if limit else None
-        self.idle_timeout = (
-            float(idle_timeout)
-            if idle_timeout is not None
-            else float(self.crawler_cfg.get("queue_idle_timeout_seconds", 30.0))
-        )
-        self.user_agent = self.crawler_cfg.get("user_agent")
+        self.from_redis = _parse_bool(from_redis)
+        self.recover = bool(_parse_bool(recover))
+        self.limit = int(limit) if limit is not None else None
+        self._idle_timeout_arg = float(idle_timeout) if idle_timeout is not None else None
+        self._countries_arg = countries
+        self.save_to_redis = _parse_bool(save_to_redis)
+        self.push_to_backend_queue = _parse_bool(push_to_backend_queue)
 
-        self.save_to_redis = (
-            str(save_to_redis).lower() in ("true", "1", "yes")
-            if save_to_redis is not None
-            else bool(self.storage_cfg.get("save_to_redis", False))
-        )
-        self.push_to_backend_queue = (
-            str(push_to_backend_queue).lower() in ("true", "1", "yes")
-            if push_to_backend_queue is not None
-            else bool(self.storage_cfg.get("push_to_backend_queue", True))
-        )
-        self.backend_queue_key = self.storage_cfg.get("backend_queue_key", "mercora:scraped_listings_queue")
-        self.redis_host = self.storage_cfg.get("redis_host", "localhost")
-        self.redis_port = int(self.storage_cfg.get("redis_port", 6379))
-        self.redis_db = int(self.storage_cfg.get("redis_db", 0))
-        self.redis_key_prefix = self.storage_cfg.get("redis_key_prefix", "mercora:noon")
-
-        if countries:
-            target_codes = set(countries.split(","))
-            for c in self.config_data.get("countries", []):
-                c["enabled"] = c.get("code") in target_codes or c.get("prefix") in target_codes
-
-        self.target_countries = {
-            c.get("code"): c
-            for c in self.config_data.get("countries", [])
-            if c.get("enabled", True)
-        }
-        self.default_country = next(iter(self.target_countries.values())) if self.target_countries else {
+        self.idle_timeout = 30.0
+        self.redis_host = "localhost"
+        self.redis_port = 6379
+        self.redis_db = 0
+        self.redis_key_prefix = "mercora"
+        self.target_countries: Dict[str, Dict[str, Any]] = {}
+        self.default_country: Dict[str, Any] = {
             "code": "ae",
             "name": "United Arab Emirates",
             "prefix": "uae-en",
@@ -106,23 +84,37 @@ class ProductDetailSpider(scrapy.Spider):
     @classmethod
     def from_crawler(cls, crawler, *args, **kwargs):
         spider = super().from_crawler(crawler, *args, **kwargs)
+        spider._init_from_settings(crawler.settings)
         crawler.signals.connect(spider.spider_idle, signal=signals.spider_idle)
         return spider
 
-    def _load_config(self, config_arg: Optional[str]) -> Dict[str, Any]:
-        default_path = Path(__file__).resolve().parents[1] / "settings.json"
-        config_path = Path(config_arg) if config_arg else default_path
-        if not config_path.exists():
-            config_path = Path("settings.json")
-        if not config_path.exists():
-            raise FileNotFoundError(f"Configuration file not found: {config_path}")
+    def _init_from_settings(self, settings) -> None:
+        self.idle_timeout = (
+            self._idle_timeout_arg
+            if self._idle_timeout_arg is not None
+            else settings.getfloat("QUEUE_IDLE_TIMEOUT", 30.0)
+        )
+        self.redis_host = settings.get("REDIS_HOST", "localhost")
+        self.redis_port = settings.getint("REDIS_PORT", 6379)
+        self.redis_db = settings.getint("REDIS_DB", 0)
+        self.redis_key_prefix = settings.get("REDIS_KEY_PREFIX", "mercora")
 
-        with open(config_path, "r", encoding="utf-8") as f:
-            return json.load(f)
+        countries_map = settings.getdict("COUNTRIES")
+        default_codes = settings.getlist("DEFAULT_COUNTRIES") or list(countries_map.keys())
+        selected_codes = (
+            [c.strip() for c in self._countries_arg.split(",") if c.strip()]
+            if self._countries_arg
+            else default_codes
+        )
+        self.target_countries = {
+            code: countries_map[code] for code in selected_codes if code in countries_map
+        }
+        if self.target_countries:
+            self.default_country = next(iter(self.target_countries.values()))
 
     def _get_redis_service(self) -> Optional[RedisService]:
         if self.redis_service is None:
-            key_root = self.redis_key_prefix.split(":")[0] if ":" in self.redis_key_prefix else "mercora"
+            key_root = self.redis_key_prefix.split(":")[0] if ":" in self.redis_key_prefix else self.redis_key_prefix
             svc = RedisService(
                 host=self.redis_host,
                 port=self.redis_port,
@@ -211,8 +203,6 @@ class ProductDetailSpider(scrapy.Spider):
             "X-Locale": c_locale,
             "Accept": "application/json",
         }
-        if self.user_agent:
-            headers["User-Agent"] = self.user_agent
 
         return scrapy.Request(
             url=f"https://www.noon.com/_svc/catalog/api/v1/product/{sku}",
@@ -232,13 +222,10 @@ class ProductDetailSpider(scrapy.Spider):
     def _make_html_fallback_request(self, sku: str, country: Dict[str, Any], url: Optional[str], target: Dict[str, Any]) -> scrapy.Request:
         c_prefix = country.get("prefix", "uae-en")
         target_url = url or f"https://www.noon.com/{c_prefix}/product/{sku}/p/"
-        headers = {"Accept": "text/html,application/xhtml+xml"}
-        if self.user_agent:
-            headers["User-Agent"] = self.user_agent
 
         return scrapy.Request(
             url=target_url,
-            headers=headers,
+            headers={"Accept": "text/html,application/xhtml+xml"},
             callback=self.parse_product_html,
             errback=self.handle_request_error,
             dont_filter=True,
@@ -337,7 +324,6 @@ class ProductDetailSpider(scrapy.Spider):
             self.logger.info("Redis queue empty; waiting up to %.1fs for new items...", self.idle_timeout)
 
         if (time.monotonic() - self.idle_since) < self.idle_timeout:
-            time.sleep(1.0)
             raise DontCloseSpider
 
         self.logger.info("Idle timeout (%.1fs) reached. Closing ProductDetailSpider.", self.idle_timeout)

@@ -163,3 +163,38 @@ def test_parse_catalog_api_response_and_subcategories():
     html = '<a href="/uae-en/electronics-and-mobiles/mobiles/">Mobiles</a><a href="/uae-en/electronics-and-mobiles/mobiles/smartphones/">Smartphones</a>'
     leaves = parse_subcategory_links(html, AE_COUNTRY, "electronics-and-mobiles", only_leaves=True)
     assert leaves == ["electronics-and-mobiles/mobiles/smartphones"]
+
+
+def test_spiders_initialize_from_project_settings(monkeypatch):
+    monkeypatch.setenv("SCRAPY_SETTINGS_MODULE", "noon.settings")
+    from scrapy.crawler import Crawler
+    from scrapy.utils.project import get_project_settings
+    from noon.spiders.category_url_spider import CategoryUrlSpider
+    from noon.spiders.product_detail_spider import ProductDetailSpider
+
+    settings = get_project_settings()
+
+    cat_crawler = Crawler(CategoryUrlSpider, settings)
+    cat_spider = CategoryUrlSpider.from_crawler(
+        cat_crawler,
+        countries="ae",
+        categories="small_appliances",
+        max_pages="15",
+        subcategories="false",
+    )
+    assert [c["code"] for c in cat_spider.target_countries] == ["ae"]
+    assert [c["id"] for c in cat_spider.target_categories] == ["small_appliances"]
+    assert cat_spider.max_pages == 15
+    assert cat_spider.crawl_subcategories is False
+
+    prod_crawler = Crawler(ProductDetailSpider, settings)
+    prod_spider = ProductDetailSpider.from_crawler(
+        prod_crawler,
+        countries="ae",
+        sku="N70105592V",
+        from_redis="false",
+    )
+    assert list(prod_spider.target_countries.keys()) == ["ae"]
+    assert prod_spider.sku_list == ["N70105592V"]
+    assert prod_spider.idle_timeout == 30.0
+
